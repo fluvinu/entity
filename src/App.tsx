@@ -8,6 +8,7 @@ import GraphViewer from "./pages/GraphViewer";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 import TasksPage from "./pages/TasksPage";
+import UIBuilder from "./pages/UIBuilder";
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
         <Route path="/entities/:id" element={<EntityDetail />} />
         <Route path="/entities/:id/edit" element={<EntityEditor />} />
         <Route path="/graph" element={<GraphViewer />} />
+        <Route path="/ui-builder" element={<UIBuilder />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<NotFound />} />
       </Route>

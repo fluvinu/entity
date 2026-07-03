@@ -1,12 +1,13 @@
 import { Outlet, NavLink, useLocation } from "react-router";
 import { useState } from "react";
-import { Box, Network, Settings, ChevronLeft, ChevronRight, Hexagon, Plus, Activity, CheckSquare } from "lucide-react";
+import { Box, Network, Settings, ChevronLeft, ChevronRight, Hexagon, Plus, Activity, CheckSquare, Layout as LayoutIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 const navItems = [
   { path: "/", label: "Dashboard", icon: Activity },
   { path: "/tasks", label: "Tasks", icon: CheckSquare },
+  { path: "/ui-builder", label: "UI Builder", icon: LayoutIcon },
   { path: "/entities", label: "Entity Explorer", icon: Box },
   { path: "/entities/new", label: "New Entity", icon: Plus },
   { path: "/graph", label: "Graph Viewer", icon: Network },
@@ -49,6 +50,8 @@ export default function Layout() {
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Hexagon className="h-4 w-4" /><span>/</span>
             {location.pathname === "/" && <span>Dashboard</span>}
+            {location.pathname === "/tasks" && <span>Tasks</span>}
+            {location.pathname === "/ui-builder" && <span>UI Builder</span>}
             {location.pathname === "/entities" && <span>Entity Explorer</span>}
             {location.pathname === "/entities/new" && <span>New Entity</span>}
             {location.pathname === "/graph" && <span>Graph Viewer</span>}
