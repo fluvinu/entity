@@ -1,118 +1,149 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { trpc } from "@/providers/trpc";
-import { DraggableComponent } from "@/components/ui-engine/DraggableComponent";
-import { DroppableCanvas } from "@/components/ui-engine/DroppableCanvas";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
-import { Layout, Type, MousePointerClick, Square, Grid3x3, RefreshCw } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Plus } from "lucide-react";
 
 export default function UIBuilder() {
-  const [rootEntityId, setRootEntityId] = useState<number | null>(null);
   const utils = trpc.useUtils();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [uiHtml, setUiHtml] = useState("<button>Click Me</button>");
+  const [funcCode, setFuncCode] = useState("alert('Hello World!');");
+  const [metaJson, setMetaJson] = useState("{}");
 
-  const { data: apps, isLoading: appsLoading } = trpc.entity.list.useQuery({
-    kind: "ui:app",
-    limit: 1,
+  const { data: entities, isLoading } = trpc.entity.list.useQuery({
+    kind: "ui:custom",
+    limit: 100,
   });
 
-  const createApp = trpc.entity.create.useMutation({
-    onSuccess: (data) => {
-      if (data && data.id) {
-        setRootEntityId(data.id);
-      }
-      utils.entity.list.invalidate({ kind: "ui:app" });
-    }
+  const createEntity = trpc.entity.create.useMutation({
+    onSuccess: () => {
+      utils.entity.list.invalidate({ kind: "ui:custom" });
+      setOpen(false);
+      setName("");
+      setUiHtml("<button>Click Me</button>");
+      setFuncCode("alert('Hello World!');");
+      setMetaJson("{}");
+    },
   });
 
-  useEffect(() => {
-    if (apps?.items && apps.items.length > 0) {
-      setRootEntityId(apps.items[0].id);
-    } else if (!appsLoading && (!apps?.items || apps.items.length === 0)) {
-      // Create a default app entity if none exist
-      createApp.mutate({
-        name: "My App",
-        kind: "ui:app",
-      });
+  const handleCreate = () => {
+    let parsedMeta = {};
+    try {
+      parsedMeta = JSON.parse(metaJson);
+    } catch {
+      alert("Invalid JSON in Metadata");
+      return;
     }
-  }, [apps, appsLoading]);
 
-  const resetApp = async () => {
-    if (rootEntityId) {
-      // Create a new one
-      createApp.mutate({
-        name: `App ${new Date().getTime()}`,
-        kind: "ui:app",
-      });
+    createEntity.mutate({
+      name: name || "Custom UI Element",
+      kind: "ui:custom",
+      properties: {
+        ui: uiHtml,
+        function: funcCode,
+      },
+      metadata: parsedMeta,
+    });
+  };
+
+  const executeFunction = (code: string) => {
+    try {
+      // eslint-disable-next-line no-new-func
+      const fn = new Function(code);
+      fn();
+    } catch (e) {
+      console.error("Error executing function:", e);
+      alert("Error executing function. Check console.");
     }
   };
 
   return (
-    <div className="h-[calc(100vh-8rem)] flex gap-4">
-      {/* Left Sidebar - Components */}
-      <Card className="w-64 flex-shrink-0 flex flex-col h-full">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Layout className="h-5 w-5 text-primary" />
-            Components
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex-1 overflow-hidden p-0">
-          <ScrollArea className="h-full px-4 pb-4">
-            <div className="space-y-4">
-              <div>
-                <h4 className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">Layout</h4>
-                <div className="space-y-2">
-                  <DraggableComponent kind="ui:container" name="Container" icon={<Square className="h-4 w-4" />} />
-                  <DraggableComponent kind="ui:grid" name="Grid" icon={<Grid3x3 className="h-4 w-4" />} />
-                  <DraggableComponent kind="ui:card" name="Card" icon={<Layout className="h-4 w-4" />} />
-                </div>
+    <div className="relative min-h-[calc(100vh-8rem)] p-6">
+      {isLoading ? (
+        <div>Loading components...</div>
+      ) : (
+        <div className="flex flex-wrap gap-6">
+          {entities?.items.map((entity) => (
+            <div
+              key={entity.id}
+              className="border border-dashed border-gray-300 p-4 rounded-md cursor-pointer hover:border-primary transition-colors relative group"
+              onClick={(e) => {
+                e.stopPropagation();
+                executeFunction(entity.properties?.function as string || "");
+              }}
+            >
+              <div className="absolute -top-3 left-2 bg-background px-1 text-xs text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">
+                {entity.name}
               </div>
-
-              <div>
-                <h4 className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">Elements</h4>
-                <div className="space-y-2">
-                  <DraggableComponent kind="ui:text" name="Text" icon={<Type className="h-4 w-4" />} />
-                  <DraggableComponent kind="ui:button" name="Button" icon={<MousePointerClick className="h-4 w-4" />} />
-                </div>
-              </div>
+              <div
+                dangerouslySetInnerHTML={{ __html: entity.properties?.ui as string || "<div>No UI</div>" }}
+              />
             </div>
-          </ScrollArea>
-        </CardContent>
-      </Card>
-
-      {/* Center - Canvas */}
-      <Card className="flex-1 flex flex-col h-full">
-        <CardHeader className="pb-3 flex flex-row items-center justify-between">
-          <CardTitle className="text-lg">Canvas</CardTitle>
-          <Button variant="outline" size="sm" onClick={resetApp} disabled={createApp.isPending}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${createApp.isPending ? 'animate-spin' : ''}`} /> Reset
-          </Button>
-        </CardHeader>
-        <CardContent className="flex-1 overflow-auto bg-muted/30 p-4">
-          {rootEntityId ? (
-            <DroppableCanvas rootEntityId={rootEntityId} />
-          ) : (
-            <div className="h-full flex items-center justify-center text-muted-foreground">
-              Loading App...
+          ))}
+          {(!entities?.items || entities.items.length === 0) && (
+            <div className="w-full h-64 flex items-center justify-center text-muted-foreground italic">
+              Blank page. Click the + button to add a UI component.
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      )}
 
-      {/* Right Sidebar - Properties */}
-      <Card className="w-80 flex-shrink-0 h-full">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg">Properties</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-sm text-muted-foreground italic text-center mt-10">
-            Select an element on the canvas to edit its properties.
-            <br/><br/>
-            (Property editing coming soon...)
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger asChild>
+          <Button
+            className="absolute bottom-6 right-6 h-14 w-14 rounded-full shadow-lg"
+            size="icon"
+          >
+            <Plus className="h-6 w-6" />
+          </Button>
+        </DialogTrigger>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>Add Custom Component</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label>Name</Label>
+              <Input value={name} onChange={e => setName(e.target.value)} placeholder="My Button" />
+            </div>
+            <div className="space-y-2">
+              <Label>UI (HTML)</Label>
+              <Textarea
+                value={uiHtml}
+                onChange={e => setUiHtml(e.target.value)}
+                className="font-mono text-sm h-32"
+                placeholder="<button class='bg-blue-500 text-white p-2 rounded'>Click</button>"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Function (JS Code)</Label>
+              <Textarea
+                value={funcCode}
+                onChange={e => setFuncCode(e.target.value)}
+                className="font-mono text-sm h-32"
+                placeholder="alert('Clicked!');"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Metadata (JSON)</Label>
+              <Textarea
+                value={metaJson}
+                onChange={e => setMetaJson(e.target.value)}
+                className="font-mono text-sm h-24"
+              />
+            </div>
           </div>
-        </CardContent>
-      </Card>
+          <div className="flex justify-end gap-3 mt-4">
+            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button onClick={handleCreate} disabled={createEntity.isPending}>Add Component</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
