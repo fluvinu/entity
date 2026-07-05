@@ -18,28 +18,58 @@ export default function EntityEditor() {
   const { data: existingEntity } = trpc.entity.byId.useQuery({ id: entityId }, { enabled: isEditing });
   const utils = trpc.useUtils();
   const createMutation = trpc.entity.create.useMutation({
-    onSuccess: (data) => { utils.entity.list.invalidate(); utils.entity.stats.invalidate(); if (data?.id) navigate(`/entities/${data.id}`); },
+    onSuccess: (data) => { utils.entity.list.invalidate(); utils.entity.stats.invalidate(); if (data?.id) navigate(`/entities/${data.id}`); else navigate('/'); },
   });
   const updateMutation = trpc.entity.update.useMutation({
-    onSuccess: (data) => { utils.entity.list.invalidate(); utils.entity.byId.invalidate({ id: entityId }); if (data?.id) navigate(`/entities/${data.id}`); },
+    onSuccess: (data) => { utils.entity.list.invalidate(); utils.entity.byId.invalidate({ id: entityId }); if (data?.id) navigate(`/entities/${data.id}`); else navigate('/'); },
   });
 
   const [name, setName] = useState("");
-  const [kind, setKind] = useState("entity");
+  const [kind, setKind] = useState("ui:custom"); // default to custom UI as requested
   const [version, setVersion] = useState("1.0");
   const [propertiesJson, setPropertiesJson] = useState("{}");
   const [stateJson, setStateJson] = useState("{}");
   const [metadataJson, setMetadataJson] = useState("{}");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // Dedicated states for UI logic
+  const [uiHtml, setUiHtml] = useState("");
+  const [funcCode, setFuncCode] = useState("");
+  const [attachedPage, setAttachedPage] = useState("");
+
   useEffect(() => {
     if (existingEntity) {
       setName(existingEntity.name);
       setKind(existingEntity.kind);
       setVersion(existingEntity.version);
-      setPropertiesJson(JSON.stringify(existingEntity.properties ?? {}, null, 2));
+
+      const props = existingEntity.properties as Record<string, unknown> ?? {};
+      const meta = existingEntity.metadata as Record<string, unknown> ?? {};
+
+      // Extract ui/function from properties
+      if (props.ui !== undefined) {
+        setUiHtml(props.ui as string);
+      }
+      if (props.function !== undefined) {
+        setFuncCode(props.function as string);
+      }
+
+      // Extract page from metadata
+      if (meta.page !== undefined) {
+        setAttachedPage(meta.page as string);
+      }
+
+      // Clone so we can show the rest without duplication
+      const remainingProps = { ...props };
+      delete remainingProps.ui;
+      delete remainingProps.function;
+
+      const remainingMeta = { ...meta };
+      delete remainingMeta.page;
+
+      setPropertiesJson(JSON.stringify(remainingProps, null, 2));
       setStateJson(JSON.stringify(existingEntity.state ?? {}, null, 2));
-      setMetadataJson(JSON.stringify(existingEntity.metadata ?? {}, null, 2));
+      setMetadataJson(JSON.stringify(remainingMeta, null, 2));
     }
   }, [existingEntity]);
 
@@ -55,11 +85,23 @@ export default function EntityEditor() {
   const handleSubmit = () => {
     const newErrors: Record<string, string> = {};
     if (!name.trim()) newErrors.name = "Name is required";
-    const properties = validateJson(propertiesJson, "properties");
+
+    let properties = validateJson(propertiesJson, "properties") as Record<string, unknown> | null;
     const state = validateJson(stateJson, "state");
-    const metadata = validateJson(metadataJson, "metadata");
+    let metadata = validateJson(metadataJson, "metadata") as Record<string, unknown> | null;
+
     if (Object.keys(newErrors).length > 0) { setErrors(newErrors); return; }
-    const payload = { name: name.trim(), kind, version, properties: properties ?? {}, state: state ?? {}, metadata: metadata ?? {} };
+
+    // Merge back UI and page logic
+    properties = properties ?? {};
+    if (uiHtml) properties.ui = uiHtml;
+    if (funcCode) properties.function = funcCode;
+
+    metadata = metadata ?? {};
+    if (attachedPage) metadata.page = attachedPage;
+
+    const payload = { name: name.trim(), kind, version, properties, state: state ?? {}, metadata };
+
     if (isEditing) updateMutation.mutate({ id: entityId, ...payload });
     else createMutation.mutate(payload);
   };
@@ -68,7 +110,7 @@ export default function EntityEditor() {
     <div className="space-y-6 max-w-5xl mx-auto">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link to={isEditing ? `/entities/${id}` : "/entities"}><Button variant="outline" size="icon"><ArrowLeft className="h-4 w-4" /></Button></Link>
+          <Link to={isEditing ? `/entities/${id}` : "/"}><Button variant="outline" size="icon"><ArrowLeft className="h-4 w-4" /></Button></Link>
           <div>
             <h1 className="text-3xl font-bold tracking-tight">{isEditing ? "Edit Entity" : "New Entity"}</h1>
             <p className="text-muted-foreground text-sm">{isEditing ? `Editing entity #${id}` : "Create a new universal entity"}</p>
@@ -77,13 +119,34 @@ export default function EntityEditor() {
         <Button onClick={handleSubmit} disabled={createMutation.isPending || updateMutation.isPending}><Save className="h-4 w-4 mr-2" />Save Entity</Button>
       </div>
 
-      <Tabs defaultValue="identity" className="space-y-4">
+      <Tabs defaultValue="ui-logic" className="space-y-4">
         <TabsList>
+          <TabsTrigger value="ui-logic"><FileJson className="h-4 w-4 mr-1" />UI & Logic</TabsTrigger>
           <TabsTrigger value="identity"><Tag className="h-4 w-4 mr-1" />Identity</TabsTrigger>
           <TabsTrigger value="properties"><FileJson className="h-4 w-4 mr-1" />Properties</TabsTrigger>
           <TabsTrigger value="state"><Settings className="h-4 w-4 mr-1" />State</TabsTrigger>
           <TabsTrigger value="metadata"><Box className="h-4 w-4 mr-1" />Metadata</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="ui-logic">
+          <Card>
+            <CardHeader><CardTitle className="flex items-center gap-2"><FileJson className="h-5 w-5 text-primary" />UI & Logic</CardTitle><CardDescription>Visual representation and logic for custom components.</CardDescription></CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="attachedPage">Attached Page</Label>
+                <Input id="attachedPage" value={attachedPage} onChange={(e) => setAttachedPage(e.target.value)} placeholder="index" />
+              </div>
+              <div className="space-y-2">
+                <Label>UI (HTML)</Label>
+                <Textarea value={uiHtml} onChange={(e) => setUiHtml(e.target.value)} rows={5} className="font-mono text-sm" placeholder="<button>Click Me</button>" />
+              </div>
+              <div className="space-y-2">
+                <Label>Function (JS Code)</Label>
+                <Textarea value={funcCode} onChange={(e) => setFuncCode(e.target.value)} rows={5} className="font-mono text-sm" placeholder="alert('Hello');" />
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         <TabsContent value="identity">
           <Card>
@@ -97,7 +160,7 @@ export default function EntityEditor() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="kind">Kind</Label>
-                  <Input id="kind" value={kind} onChange={(e) => setKind(e.target.value)} placeholder="entity" />
+                  <Input id="kind" value={kind} onChange={(e) => setKind(e.target.value)} placeholder="ui:custom" />
                 </div>
               </div>
               <div className="space-y-2">
