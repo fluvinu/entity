@@ -106,7 +106,7 @@ export default function TasksPage() {
                       <div className="flex items-center gap-3 overflow-hidden">
                         <Checkbox
                           checked={false}
-                          onChange={() => toggleTaskStatus(task)}
+                          onCheckedChange={() => toggleTaskStatus(task)}
                           disabled={updateMutation.isPending}
                         />
                         <span className="truncate font-medium">{task.name}</span>
@@ -137,7 +137,7 @@ export default function TasksPage() {
                       <div className="flex items-center gap-3 overflow-hidden">
                         <Checkbox
                           checked={true}
-                          onChange={() => toggleTaskStatus(task)}
+                          onCheckedChange={() => toggleTaskStatus(task)}
                           disabled={updateMutation.isPending}
                         />
                         <span className="truncate font-medium line-through text-muted-foreground">{task.name}</span>
