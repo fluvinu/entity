@@ -32,6 +32,12 @@ export default function PageRenderer() {
     }
   });
 
+  const updateEntity = trpc.entity.update.useMutation({
+    onSuccess: () => {
+      utils.entity.list.invalidate();
+    }
+  });
+
   const PREBUILT_ENTITIES = [
     {
       name: "Primary Button",
@@ -68,9 +74,75 @@ export default function PageRenderer() {
       name: `${template.name} - ${Math.floor(Math.random() * 1000)}`,
       kind: "ui:custom",
       properties: template.properties,
-      metadata: { page: pageName }
+      metadata: { page: pageName, position: { x: 50, y: 50 } }
     });
   };
+
+  const handleDragStartPrebuilt = (e: React.DragEvent, template: typeof PREBUILT_ENTITIES[0]) => {
+    e.dataTransfer.setData("application/json", JSON.stringify({ type: "new", template }));
+    e.dataTransfer.effectAllowed = "copy";
+  };
+
+  const handleDragStartExisting = (e: React.DragEvent, entity: typeof pageEntities[0]) => {
+    if (!editMode) {
+      e.preventDefault();
+      return;
+    }
+    const rect = (e.target as HTMLElement).getBoundingClientRect();
+    const offsetX = e.clientX - rect.left;
+    const offsetY = e.clientY - rect.top;
+
+    e.dataTransfer.setData("application/json", JSON.stringify({ type: "existing", id: entity.id, offsetX, offsetY }));
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (!editMode) return;
+
+    const dataString = e.dataTransfer.getData("application/json");
+    if (!dataString) return;
+
+    try {
+      const data = JSON.parse(dataString);
+      const mainRect = e.currentTarget.getBoundingClientRect();
+      const padding = 24; // p-6 is 1.5rem = 24px
+
+      let x = e.clientX - mainRect.left + e.currentTarget.scrollLeft - padding;
+      let y = e.clientY - mainRect.top + e.currentTarget.scrollTop - padding;
+
+      if (data.type === "new") {
+        createEntity.mutate({
+          name: `${data.template.name} - ${Math.floor(Math.random() * 1000)}`,
+          kind: "ui:custom",
+          properties: data.template.properties,
+          metadata: { page: pageName, position: { x, y } }
+        });
+      } else if (data.type === "existing") {
+        x -= data.offsetX || 0;
+        y -= data.offsetY || 0;
+
+        // Find existing entity to preserve other metadata
+        const existingEntity = pageEntities.find(ent => ent.id === data.id);
+        if (existingEntity) {
+           const meta = (existingEntity.metadata as Record<string, unknown>) || {};
+           updateEntity.mutate({
+             id: data.id,
+             metadata: { ...meta, position: { x, y } }
+           });
+        }
+      }
+    } catch (err) {
+      console.error("Drop error", err);
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    if (!editMode) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+
 
   // Filter entities by the current page tag in metadata
   const pageEntities = entitiesResult?.items?.filter(entity => {
@@ -120,7 +192,11 @@ export default function PageRenderer() {
 
       <div className="flex flex-1 overflow-hidden">
         {/* Main Content Area */}
-        <main className="flex-1 p-6 relative overflow-y-auto">
+        <main
+          className={`flex-1 p-6 relative overflow-y-auto ${editMode ? "bg-grid-pattern bg-[length:20px_20px]" : ""}`}
+          onDrop={handleDrop}
+          onDragOver={handleDragOver}
+        >
           {isLoading ? (
             <div className="text-muted-foreground">Loading components...</div>
           ) : pageEntities.length === 0 ? (
@@ -133,13 +209,31 @@ export default function PageRenderer() {
               )}
             </div>
           ) : (
-            <div className="flex flex-wrap gap-6 items-start">
-              {pageEntities.map((entity) => (
+            <div className="h-full w-full relative">
+              {pageEntities.map((entity) => {
+                const meta = entity.metadata as { position?: { x: number; y: number } } | null;
+                const pos = meta?.position;
+
+                // If it has a position, position it absolutely, otherwise fallback to relative layout in edit mode
+                const style: React.CSSProperties = pos ? {
+                  position: 'absolute',
+                  left: `${pos.x}px`,
+                  top: `${pos.y}px`
+                } : {
+                  position: 'relative',
+                  display: 'inline-block',
+                  margin: '10px'
+                };
+
+                return (
                 <div
                   key={entity.id}
-                  className={`relative group transition-all ${
+                  draggable={editMode}
+                  onDragStart={(e) => handleDragStartExisting(e, entity)}
+                  style={style}
+                  className={`group transition-all ${
                     editMode
-                      ? "border-2 border-dashed border-primary/50 p-4 rounded-md cursor-pointer hover:border-primary"
+                      ? "border-2 border-dashed border-primary/50 p-4 rounded-md cursor-pointer hover:border-primary cursor-grab active:cursor-grabbing"
                       : "cursor-pointer"
                   }`}
                   onClick={(e) => {
@@ -172,7 +266,7 @@ export default function PageRenderer() {
                     dangerouslySetInnerHTML={{ __html: entity.properties?.ui as string || "<div>No UI</div>" }}
                   />
                 </div>
-              ))}
+              )})}
             </div>
           )}
         </main>
@@ -185,7 +279,9 @@ export default function PageRenderer() {
               {PREBUILT_ENTITIES.map((template, idx) => (
                 <div
                   key={idx}
-                  className="p-3 border rounded-md cursor-pointer hover:border-primary hover:bg-accent/50 transition-colors flex flex-col items-center gap-2 text-center"
+                  draggable
+                  onDragStart={(e) => handleDragStartPrebuilt(e, template)}
+                  className="p-3 border rounded-md cursor-pointer hover:border-primary hover:bg-accent/50 transition-colors flex flex-col items-center gap-2 text-center cursor-grab active:cursor-grabbing"
                   onClick={() => handleAddPrebuilt(template)}
                 >
                   <span className="text-sm font-medium">{template.name}</span>
