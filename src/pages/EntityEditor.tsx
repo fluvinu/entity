@@ -5,9 +5,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import Editor from "@monaco-editor/react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Save, ArrowLeft, Box, Tag, Settings, FileJson } from "lucide-react";
+import { Save, ArrowLeft, Box, Tag, Settings, FileJson, Maximize, X } from "lucide-react";
 
 export default function EntityEditor() {
   const { id } = useParams<{ id: string }>();
@@ -36,6 +36,7 @@ export default function EntityEditor() {
   const [uiHtml, setUiHtml] = useState("");
   const [funcCode, setFuncCode] = useState("");
   const [attachedPage, setAttachedPage] = useState("");
+  const [fullscreenField, setFullscreenField] = useState<{ field: string, language: string, value: string, setter: (val: string) => void } | null>(null);
 
   useEffect(() => {
     if (existingEntity) {
@@ -108,6 +109,26 @@ export default function EntityEditor() {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
+      {fullscreenField && (
+        <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 p-4 flex flex-col">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-xl font-bold capitalize">{fullscreenField.field} Editor</h2>
+            <Button variant="outline" size="icon" onClick={() => setFullscreenField(null)}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+          <div className="flex-1 border rounded-md overflow-hidden bg-background">
+            <Editor
+              height="100%"
+              defaultLanguage={fullscreenField.language}
+              value={fullscreenField.value}
+              onChange={(value) => fullscreenField.setter(value || "")}
+              theme="vs-dark"
+              options={{ minimap: { enabled: true } }}
+            />
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link to={isEditing ? `/entities/${id}` : "/"}><Button variant="outline" size="icon"><ArrowLeft className="h-4 w-4" /></Button></Link>
@@ -137,12 +158,18 @@ export default function EntityEditor() {
                 <Input id="attachedPage" value={attachedPage} onChange={(e) => setAttachedPage(e.target.value)} placeholder="index" />
               </div>
               <div className="space-y-2">
-                <Label>UI (HTML)</Label>
-                <Textarea value={uiHtml} onChange={(e) => setUiHtml(e.target.value)} rows={5} className="font-mono text-sm" placeholder="<button>Click Me</button>" />
+                <div className="flex items-center justify-between">
+                  <Label>UI (HTML)</Label>
+                  <Button variant="ghost" size="sm" onClick={() => setFullscreenField({ field: 'ui', language: 'html', value: uiHtml, setter: setUiHtml })}><Maximize className="h-4 w-4 mr-2" /> Expand</Button>
+                </div>
+                <div className="h-[200px] border rounded-md overflow-hidden"><Editor height="100%" defaultLanguage="html" value={uiHtml} onChange={(value) => setUiHtml(value || "")} theme="vs-dark" options={{ minimap: { enabled: false } }} /></div>
               </div>
               <div className="space-y-2">
-                <Label>Function (JS Code)</Label>
-                <Textarea value={funcCode} onChange={(e) => setFuncCode(e.target.value)} rows={5} className="font-mono text-sm" placeholder="alert('Hello');" />
+                <div className="flex items-center justify-between">
+                  <Label>Function (JS Code)</Label>
+                  <Button variant="ghost" size="sm" onClick={() => setFullscreenField({ field: 'function', language: 'javascript', value: funcCode, setter: setFuncCode })}><Maximize className="h-4 w-4 mr-2" /> Expand</Button>
+                </div>
+                <div className="h-[200px] border rounded-md overflow-hidden"><Editor height="100%" defaultLanguage="javascript" value={funcCode} onChange={(value) => setFuncCode(value || "")} theme="vs-dark" options={{ minimap: { enabled: false } }} /></div>
               </div>
             </CardContent>
           </Card>
@@ -173,22 +200,40 @@ export default function EntityEditor() {
 
         <TabsContent value="properties">
           <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><FileJson className="h-5 w-5 text-primary" />Properties</CardTitle><CardDescription>Describes what the Entity is.</CardDescription></CardHeader>
-            <CardContent><Textarea value={propertiesJson} onChange={(e) => setPropertiesJson(e.target.value)} rows={20} className={`font-mono text-sm ${errors.properties ? "border-red-500" : ""}`} placeholder={`{\n  "key": "value"\n}`} />{errors.properties && <p className="text-xs text-red-500 mt-2">{errors.properties}</p>}</CardContent>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <div className="space-y-1">
+                <CardTitle className="flex items-center gap-2"><FileJson className="h-5 w-5 text-primary" />Properties</CardTitle>
+                <CardDescription>Describes what the Entity is.</CardDescription>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => setFullscreenField({ field: 'properties', language: 'json', value: propertiesJson, setter: setPropertiesJson })}><Maximize className="h-4 w-4 mr-2" /> Expand</Button>
+            </CardHeader>
+            <CardContent><div className={`h-[400px] border rounded-md overflow-hidden ${errors.properties ? "border-red-500" : ""}`}><Editor height="100%" defaultLanguage="json" value={propertiesJson} onChange={(value) => setPropertiesJson(value || "")} theme="vs-dark" options={{ minimap: { enabled: false } }} /></div>{errors.properties && <p className="text-xs text-red-500 mt-2">{errors.properties}</p>}</CardContent>
           </Card>
         </TabsContent>
 
         <TabsContent value="state">
           <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Settings className="h-5 w-5 text-primary" />State</CardTitle><CardDescription>Represents runtime information.</CardDescription></CardHeader>
-            <CardContent><Textarea value={stateJson} onChange={(e) => setStateJson(e.target.value)} rows={20} className={`font-mono text-sm ${errors.state ? "border-red-500" : ""}`} placeholder={`{\n  "loading": false\n}`} />{errors.state && <p className="text-xs text-red-500 mt-2">{errors.state}</p>}</CardContent>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <div className="space-y-1">
+                <CardTitle className="flex items-center gap-2"><Settings className="h-5 w-5 text-primary" />State</CardTitle>
+                <CardDescription>Represents runtime information.</CardDescription>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => setFullscreenField({ field: 'state', language: 'json', value: stateJson, setter: setStateJson })}><Maximize className="h-4 w-4 mr-2" /> Expand</Button>
+            </CardHeader>
+            <CardContent><div className={`h-[400px] border rounded-md overflow-hidden ${errors.state ? "border-red-500" : ""}`}><Editor height="100%" defaultLanguage="json" value={stateJson} onChange={(value) => setStateJson(value || "")} theme="vs-dark" options={{ minimap: { enabled: false } }} /></div>{errors.state && <p className="text-xs text-red-500 mt-2">{errors.state}</p>}</CardContent>
           </Card>
         </TabsContent>
 
         <TabsContent value="metadata">
           <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><Box className="h-5 w-5 text-primary" />Metadata</CardTitle><CardDescription>Extra information about the Entity.</CardDescription></CardHeader>
-            <CardContent><Textarea value={metadataJson} onChange={(e) => setMetadataJson(e.target.value)} rows={20} className={`font-mono text-sm ${errors.metadata ? "border-red-500" : ""}`} placeholder={`{\n  "createdBy": "system"\n}`} />{errors.metadata && <p className="text-xs text-red-500 mt-2">{errors.metadata}</p>}</CardContent>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <div className="space-y-1">
+                <CardTitle className="flex items-center gap-2"><Box className="h-5 w-5 text-primary" />Metadata</CardTitle>
+                <CardDescription>Extra information about the Entity.</CardDescription>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => setFullscreenField({ field: 'metadata', language: 'json', value: metadataJson, setter: setMetadataJson })}><Maximize className="h-4 w-4 mr-2" /> Expand</Button>
+            </CardHeader>
+            <CardContent><div className={`h-[400px] border rounded-md overflow-hidden ${errors.metadata ? "border-red-500" : ""}`}><Editor height="100%" defaultLanguage="json" value={metadataJson} onChange={(value) => setMetadataJson(value || "")} theme="vs-dark" options={{ minimap: { enabled: false } }} /></div>{errors.metadata && <p className="text-xs text-red-500 mt-2">{errors.metadata}</p>}</CardContent>
           </Card>
         </TabsContent>
       </Tabs>
