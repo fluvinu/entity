@@ -1,9 +1,9 @@
 import { getDb } from "./connection";
 import { entityRelations, entities } from "@db/schema";
-import { eq, count, and } from "drizzle-orm";
+import { eq, count } from "drizzle-orm";
 import type { InsertEntityRelation } from "@db/schema";
 
-export async function findRelationsBySource(tenantId: string, sourceId: number) {
+export async function findRelationsBySource(sourceId: number) {
   return getDb()
     .select({
       id: entityRelations.id,
@@ -15,11 +15,11 @@ export async function findRelationsBySource(tenantId: string, sourceId: number) 
       createdAt: entityRelations.createdAt,
     })
     .from(entityRelations)
-    .leftJoin(entities, and(eq(entityRelations.targetId, entities.id), eq(entities.tenantId, tenantId)))
-    .where(and(eq(entityRelations.sourceId, sourceId), eq(entityRelations.tenantId, tenantId)));
+    .leftJoin(entities, eq(entityRelations.targetId, entities.id))
+    .where(eq(entityRelations.sourceId, sourceId));
 }
 
-export async function findRelationsByTarget(tenantId: string, targetId: number) {
+export async function findRelationsByTarget(targetId: number) {
   return getDb()
     .select({
       id: entityRelations.id,
@@ -31,43 +31,42 @@ export async function findRelationsByTarget(tenantId: string, targetId: number) 
       createdAt: entityRelations.createdAt,
     })
     .from(entityRelations)
-    .leftJoin(entities, and(eq(entityRelations.sourceId, entities.id), eq(entities.tenantId, tenantId)))
-    .where(and(eq(entityRelations.targetId, targetId), eq(entityRelations.tenantId, tenantId)));
+    .leftJoin(entities, eq(entityRelations.sourceId, entities.id))
+    .where(eq(entityRelations.targetId, targetId));
 }
 
-export async function createRelation(tenantId: string, data: Omit<InsertEntityRelation, "tenantId">) {
+export async function createRelation(data: InsertEntityRelation) {
   const db = getDb();
   const [{ id }] = await db
     .insert(entityRelations)
-    .values({ ...data, tenantId })
+    .values(data)
     .$returningId();
 
   return db.query.entityRelations.findFirst({
-    where: and(eq(entityRelations.id, id), eq(entityRelations.tenantId, tenantId)),
+    where: eq(entityRelations.id, id),
   });
 }
 
-export async function deleteRelation(tenantId: string, id: number) {
-  await getDb().delete(entityRelations).where(and(eq(entityRelations.id, id), eq(entityRelations.tenantId, tenantId)));
+export async function deleteRelation(id: number) {
+  await getDb().delete(entityRelations).where(eq(entityRelations.id, id));
   return { success: true };
 }
 
-export async function findRelationById(tenantId: string, id: number) {
+export async function findRelationById(id: number) {
   return getDb().query.entityRelations.findFirst({
-    where: and(eq(entityRelations.id, id), eq(entityRelations.tenantId, tenantId)),
+    where: eq(entityRelations.id, id),
   });
 }
 
-export async function getGraphStats(tenantId: string) {
+export async function getGraphStats() {
   const db = getDb();
-  const totalResult = await db.select({ value: count() }).from(entityRelations).where(eq(entityRelations.tenantId, tenantId));
+  const totalResult = await db.select({ value: count() }).from(entityRelations);
   const relationTypes = await db
     .select({
       relation: entityRelations.relation,
       count: count(),
     })
     .from(entityRelations)
-    .where(eq(entityRelations.tenantId, tenantId))
     .groupBy(entityRelations.relation);
 
   return {
@@ -76,9 +75,9 @@ export async function getGraphStats(tenantId: string) {
   };
 }
 
-export async function getFullGraph(tenantId: string) {
+export async function getFullGraph() {
   const db = getDb();
-  const allEntities = await db.select().from(entities).where(eq(entities.tenantId, tenantId));
-  const allRelations = await db.select().from(entityRelations).where(eq(entityRelations.tenantId, tenantId));
+  const allEntities = await db.select().from(entities);
+  const allRelations = await db.select().from(entityRelations);
   return { entities: allEntities, relations: allRelations };
 }
