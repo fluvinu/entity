@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createRouter, publicQuery } from "./middleware";
+import { createRouter, protectedQuery } from "./middleware";
 import {
   findRelationsBySource,
   findRelationsByTarget,
@@ -10,19 +10,19 @@ import {
 } from "./queries/relations";
 
 export const relationRouter = createRouter({
-  bySource: publicQuery
+  bySource: protectedQuery
     .input(z.object({ sourceId: z.number() }))
-    .query(async ({ input }) => {
-      return findRelationsBySource(input.sourceId);
+    .query(async ({ input, ctx }) => {
+      return findRelationsBySource(input.sourceId, ctx.tenantId);
     }),
 
-  byTarget: publicQuery
+  byTarget: protectedQuery
     .input(z.object({ targetId: z.number() }))
-    .query(async ({ input }) => {
-      return findRelationsByTarget(input.targetId);
+    .query(async ({ input, ctx }) => {
+      return findRelationsByTarget(input.targetId, ctx.tenantId);
     }),
 
-  create: publicQuery
+  create: protectedQuery
     .input(
       z.object({
         sourceId: z.number(),
@@ -31,21 +31,21 @@ export const relationRouter = createRouter({
         metadata: z.record(z.string(), z.unknown()).optional(),
       })
     )
-    .mutation(async ({ input }) => {
-      return createRelation(input);
+    .mutation(async ({ input, ctx }) => {
+      return createRelation(ctx.tenantId, input);
     }),
 
-  delete: publicQuery
+  delete: protectedQuery
     .input(z.object({ id: z.number() }))
-    .mutation(async ({ input }) => {
-      return deleteRelation(input.id);
+    .mutation(async ({ input, ctx }) => {
+      return deleteRelation(input.id, ctx.tenantId);
     }),
 
-  stats: publicQuery.query(async () => {
-    return getGraphStats();
+  stats: protectedQuery.query(async ({ ctx }) => {
+    return getGraphStats(ctx.tenantId);
   }),
 
-  fullGraph: publicQuery.query(async () => {
-    return getFullGraph();
+  fullGraph: protectedQuery.query(async ({ ctx }) => {
+    return getFullGraph(ctx.tenantId);
   }),
 });

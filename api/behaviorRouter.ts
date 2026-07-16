@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createRouter, publicQuery } from "./middleware";
+import { createRouter, protectedQuery } from "./middleware";
 import {
   findBehaviorsByEntity,
   findBehaviorById,
@@ -16,19 +16,19 @@ import {
 const jsonRecord = z.record(z.string(), z.unknown());
 
 export const behaviorRouter = createRouter({
-  listByEntity: publicQuery
+  listByEntity: protectedQuery
     .input(z.object({ entityId: z.number() }))
-    .query(async ({ input }) => {
-      return findBehaviorsByEntity(input.entityId);
+    .query(async ({ input, ctx }) => {
+      return findBehaviorsByEntity(input.entityId, ctx.tenantId);
     }),
 
-  byId: publicQuery
+  byId: protectedQuery
     .input(z.object({ id: z.number() }))
-    .query(async ({ input }) => {
-      return findBehaviorById(input.id);
+    .query(async ({ input, ctx }) => {
+      return findBehaviorById(input.id, ctx.tenantId);
     }),
 
-  create: publicQuery
+  create: protectedQuery
     .input(
       z.object({
         entityId: z.number(),
@@ -38,42 +38,44 @@ export const behaviorRouter = createRouter({
         isActive: z.number().default(1),
       })
     )
-    .mutation(async ({ input }) => {
-      return createBehavior(input);
+    .mutation(async ({ input, ctx }) => {
+      return createBehavior(ctx.tenantId, input);
     }),
 
-  update: publicQuery
+  update: protectedQuery
     .input(
       z.object({
         id: z.number(),
-        name: z.string().min(1).optional(),
+        name: z.string().optional(),
         behaviorType: z.string().optional(),
         config: jsonRecord.optional(),
         isActive: z.number().optional(),
       })
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const { id, ...data } = input;
-      return updateBehavior(id, data);
+      return updateBehavior(id, ctx.tenantId, data);
     }),
 
-  delete: publicQuery
+  delete: protectedQuery
     .input(z.object({ id: z.number() }))
-    .mutation(async ({ input }) => {
-      return deleteBehavior(input.id);
+    .mutation(async ({ input, ctx }) => {
+      return deleteBehavior(input.id, ctx.tenantId);
     }),
 
-  behaviorStats: publicQuery.query(async () => {
-    return getBehaviorStats();
+  stats: protectedQuery.query(async ({ ctx }) => {
+    return getBehaviorStats(ctx.tenantId);
   }),
 
-  listRoles: publicQuery
+  // ─── Roles ───
+
+  listRolesByEntity: protectedQuery
     .input(z.object({ entityId: z.number() }))
-    .query(async ({ input }) => {
-      return findRolesByEntity(input.entityId);
+    .query(async ({ input, ctx }) => {
+      return findRolesByEntity(input.entityId, ctx.tenantId);
     }),
 
-  assignRole: publicQuery
+  assignRole: protectedQuery
     .input(
       z.object({
         entityId: z.number(),
@@ -85,17 +87,17 @@ export const behaviorRouter = createRouter({
         config: jsonRecord.optional(),
       })
     )
-    .mutation(async ({ input }) => {
-      return assignRole(input);
+    .mutation(async ({ input, ctx }) => {
+      return assignRole(ctx.tenantId, input);
     }),
 
-  removeRole: publicQuery
+  removeRole: protectedQuery
     .input(z.object({ id: z.number() }))
-    .mutation(async ({ input }) => {
-      return removeRole(input.id);
+    .mutation(async ({ input, ctx }) => {
+      return removeRole(input.id, ctx.tenantId);
     }),
 
-  roleStats: publicQuery.query(async () => {
-    return getRoleStats();
+  roleStats: protectedQuery.query(async ({ ctx }) => {
+    return getRoleStats(ctx.tenantId);
   }),
 });
