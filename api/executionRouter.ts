@@ -21,14 +21,14 @@ export const executionRouter = createRouter({
         limit: z.number().min(1).max(200).default(50),
       })
     )
-    .query(async ({ input, ctx }) => {
-      return findExecutionsByEntity(ctx.tenantId!, input.entityId, input.limit);
+    .query(async ({ input }) => {
+      return findExecutionsByEntity(input.entityId, input.limit);
     }),
 
   byId: publicQuery
     .input(z.object({ id: z.number() }))
-    .query(async ({ input, ctx }) => {
-      return findExecutionById(ctx.tenantId!, input.id);
+    .query(async ({ input }) => {
+      return findExecutionById(input.id);
     }),
 
   create: publicQuery
@@ -41,8 +41,8 @@ export const executionRouter = createRouter({
         input: jsonRecord.optional(),
       })
     )
-    .mutation(async ({ input, ctx }) => {
-      return createExecutionLog(ctx.tenantId!, input);
+    .mutation(async ({ input }) => {
+      return createExecutionLog(input);
     }),
 
   updateStatus: publicQuery
@@ -55,30 +55,30 @@ export const executionRouter = createRouter({
         duration: z.number().optional(),
       })
     )
-    .mutation(async ({ input, ctx }) => {
+    .mutation(async ({ input }) => {
       const { id, status, ...opts } = input;
-      return updateExecutionStatus(ctx.tenantId!, id, status, opts);
+      return updateExecutionStatus(id, status, opts);
     }),
 
-  stats: publicQuery.query(async ({ ctx }) => {
-    return getExecutionStats(ctx.tenantId!);
+  stats: publicQuery.query(async () => {
+    return getExecutionStats();
   }),
 
   events: publicQuery
     .input(z.object({ limit: z.number().min(1).max(200).default(50) }).optional())
-    .query(async ({ input, ctx }) => {
-      return getRecentEvents(ctx.tenantId!, input?.limit ?? 50);
+    .query(async ({ input }) => {
+      return getRecentEvents(input?.limit ?? 50);
     }),
 
   unprocessedEvents: publicQuery
     .input(z.object({ limit: z.number().min(1).max(200).default(100) }).optional())
-    .query(async ({ input, ctx }) => {
-      return getUnprocessedEvents(ctx.tenantId!, input?.limit ?? 100);
+    .query(async ({ input }) => {
+      return getUnprocessedEvents(input?.limit ?? 100);
     }),
 
   markEventProcessed: publicQuery
     .input(z.object({ id: z.number() }))
-    .mutation(async ({ input, ctx }) => {
-      return markEventProcessed(ctx.tenantId!, input.id);
+    .mutation(async ({ input }) => {
+      return markEventProcessed(input.id);
     }),
 });

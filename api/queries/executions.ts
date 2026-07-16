@@ -1,40 +1,38 @@
 import { getDb } from "./connection";
 import { executionLogs, systemEvents } from "@db/schema";
-import { eq, desc, count, and } from "drizzle-orm";
+import { eq, desc, count } from "drizzle-orm";
 import type { InsertExecutionLog, InsertSystemEvent } from "@db/schema";
 
-export async function findExecutionsByEntity(tenantId: string, entityId: number, limit = 50) {
+export async function findExecutionsByEntity(entityId: number, limit = 50) {
   return getDb()
     .select()
     .from(executionLogs)
-    .where(and(eq(executionLogs.entityId, entityId), eq(executionLogs.tenantId, tenantId)))
+    .where(eq(executionLogs.entityId, entityId))
     .orderBy(desc(executionLogs.createdAt))
     .limit(limit);
 }
 
-export async function findExecutionById(tenantId: string, id: number) {
+export async function findExecutionById(id: number) {
   return getDb().query.executionLogs.findFirst({
-    where: and(eq(executionLogs.id, id), eq(executionLogs.tenantId, tenantId)),
+    where: eq(executionLogs.id, id),
   });
 }
 
-export async function createExecutionLog(tenantId: string, data: Omit<InsertExecutionLog, "tenantId">) {
+export async function createExecutionLog(data: InsertExecutionLog) {
   const db = getDb();
   const [{ id }] = await db
     .insert(executionLogs)
     .values({
       ...data,
-      tenantId,
       input: data.input ?? {},
       createdAt: new Date(),
     })
     .$returningId();
 
-  return findExecutionById(tenantId, id);
+  return findExecutionById(id);
 }
 
 export async function updateExecutionStatus(
-  tenantId: string,
   id: number,
   status: "pending" | "running" | "completed" | "failed" | "cancelled",
   opts: { output?: Record<string, unknown>; error?: string; duration?: number } = {}
@@ -47,21 +45,20 @@ export async function updateExecutionStatus(
       error: opts.error ?? null,
       duration: opts.duration ?? null,
     })
-    .where(and(eq(executionLogs.id, id), eq(executionLogs.tenantId, tenantId)));
+    .where(eq(executionLogs.id, id));
 
-  return findExecutionById(tenantId, id);
+  return findExecutionById(id);
 }
 
-export async function getExecutionStats(tenantId: string) {
+export async function getExecutionStats() {
   const db = getDb();
-  const totalResult = await db.select({ value: count() }).from(executionLogs).where(eq(executionLogs.tenantId, tenantId));
+  const totalResult = await db.select({ value: count() }).from(executionLogs);
   const statusResult = await db
     .select({
       status: executionLogs.status,
       count: count(),
     })
     .from(executionLogs)
-    .where(eq(executionLogs.tenantId, tenantId))
     .groupBy(executionLogs.status);
 
   return {
@@ -70,44 +67,42 @@ export async function getExecutionStats(tenantId: string) {
   };
 }
 
-export async function createSystemEvent(tenantId: string, data: Omit<InsertSystemEvent, "tenantId">) {
+export async function createSystemEvent(data: InsertSystemEvent) {
   const db = getDb();
   const [{ id }] = await db
     .insert(systemEvents)
     .values({
       ...data,
-      tenantId,
       payload: data.payload ?? {},
       createdAt: new Date(),
     })
     .$returningId();
 
   return db.query.systemEvents.findFirst({
-    where: and(eq(systemEvents.id, id), eq(systemEvents.tenantId, tenantId)),
+    where: eq(systemEvents.id, id),
   });
 }
 
-export async function getUnprocessedEvents(tenantId: string, limit = 100) {
+export async function getUnprocessedEvents(limit = 100) {
   return getDb()
     .select()
     .from(systemEvents)
-    .where(and(eq(systemEvents.processed, 0), eq(systemEvents.tenantId, tenantId)))
+    .where(eq(systemEvents.processed, 0))
     .orderBy(desc(systemEvents.createdAt))
     .limit(limit);
 }
 
-export async function markEventProcessed(tenantId: string, id: number) {
+export async function markEventProcessed(id: number) {
   await getDb()
     .update(systemEvents)
     .set({ processed: 1 })
-    .where(and(eq(systemEvents.id, id), eq(systemEvents.tenantId, tenantId)));
+    .where(eq(systemEvents.id, id));
 }
 
-export async function getRecentEvents(tenantId: string, limit = 50) {
+export async function getRecentEvents(limit = 50) {
   return getDb()
     .select()
     .from(systemEvents)
-    .where(eq(systemEvents.tenantId, tenantId))
     .orderBy(desc(systemEvents.createdAt))
     .limit(limit);
 }
