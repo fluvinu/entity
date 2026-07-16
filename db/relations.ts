@@ -1,13 +1,39 @@
 import { relations } from "drizzle-orm";
-import { entities, entityRelations, entityBehaviors, entityRoles, executionLogs } from "./schema";
+import {
+  tenants,
+  users,
+  entities,
+  entityRelations,
+  entityBehaviors,
+  entityRoles,
+  executionLogs,
+} from "./schema";
 
 /**
  * Universal Entity Architecture - Relations
- * Defines how Entities connect to form a graph.
+ * Multi-tenant graph structure.
  */
 
+// Tenant -> Users / Entities
+export const tenantsRelations = relations(tenants, ({ many }) => ({
+  users: many(users),
+  entities: many(entities),
+}));
+
+// User -> Tenant
+export const usersRelations = relations(users, ({ one }) => ({
+  tenant: one(tenants, {
+    fields: [users.tenantId],
+    references: [tenants.id],
+  }),
+}));
+
 // Entity -> Relations (as source)
-export const entitiesRelations = relations(entities, ({ many }) => ({
+export const entitiesRelations = relations(entities, ({ many, one }) => ({
+  tenant: one(tenants, {
+    fields: [entities.tenantId],
+    references: [tenants.id],
+  }),
   outgoingRelations: many(entityRelations, { relationName: "source" }),
   incomingRelations: many(entityRelations, { relationName: "target" }),
   behaviors: many(entityBehaviors),

@@ -1,0 +1,1 @@
+- [Multi-tenant architecture](multitenant-arch.md) — every table scoped by tenantId; protectedQuery enforces it; JWT cookie auth via jose

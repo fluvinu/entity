@@ -1,4 +1,5 @@
 import { createRouter, publicQuery } from "./middleware";
+import { authRouter } from "./authRouter";
 import { entityRouter } from "./entityRouter";
 import { relationRouter } from "./relationRouter";
 import { behaviorRouter } from "./behaviorRouter";
@@ -6,23 +7,26 @@ import { executionRouter } from "./executionRouter";
 
 /**
  * Universal Entity Architecture - API Router
- * All engines read the same Entity model.
+ * Multi-tenant: all entity operations require authentication.
  */
 
 export const appRouter = createRouter({
   // Health check
   ping: publicQuery.query(() => ({ ok: true, ts: Date.now(), message: "UEA Platform Running" })),
 
-  // Entity management
+  // Auth & tenant management
+  auth: authRouter,
+
+  // Entity management (protected)
   entity: entityRouter,
 
-  // Relation graph
+  // Relation graph (protected)
   relation: relationRouter,
 
-  // Behaviors & Roles
+  // Behaviors & Roles (protected)
   behavior: behaviorRouter,
 
-  // Execution & Events
+  // Execution & Events (protected)
   execution: executionRouter,
 });
 

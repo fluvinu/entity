@@ -6,9 +6,36 @@ A full-stack TypeScript entity management platform with a React + Vite frontend,
 
 - **Frontend**: React 19, Vite, React Router v7, Tailwind CSS v4, Radix UI, TanStack Query
 - **Backend**: Hono (served via Vite dev server middleware in development)
-- **API layer**: tRPC
+- **API layer**: tRPC (protected procedures enforce tenant scoping)
 - **Database**: Drizzle ORM + MySQL (mysql2)
-- **Auth**: Custom auth with Google and GitHub OAuth options
+- **Auth**: JWT sessions (HTTP-only cookie via `jose`), bcrypt password hashing
+
+## Multi-tenancy
+
+Every resource in the system is scoped to a **tenant** (workspace). The data model:
+
+```
+Tenant → Users (admin / member)
+       → Entities (scoped by tenantId)
+             └── Relations, Behaviors, Roles, Execution Logs
+```
+
+- `tenants` and `users` tables added to schema
+- Every other table has a `tenant_id` column
+- All tRPC procedures (except auth) use `protectedQuery`, which rejects requests without a valid session and injects `ctx.tenantId` / `ctx.userId`
+- Sessions are JWT tokens stored in an HTTP-only cookie (`uea_session`), signed with `SESSION_SECRET`
+
+### Auth flow
+- `POST /api/trpc/auth.register` — create workspace + admin user
+- `POST /api/trpc/auth.login` — sign in to a workspace
+- `GET /api/trpc/auth.me` — return current user + tenant
+- `POST /api/trpc/auth.logout` — clear session cookie
+
+### Frontend auth
+- `src/lib/auth.tsx` — `AuthProvider` + `useAuth()` hook
+- `src/pages/LoginPage.tsx` — sign-in form
+- `src/pages/RegisterPage.tsx` — create workspace form
+- `src/App.tsx` — `RequireAuth` guard wraps all non-auth routes
 
 ## Running the app
 

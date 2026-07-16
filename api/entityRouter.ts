@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createRouter, publicQuery } from "./middleware";
+import { createRouter, protectedQuery } from "./middleware";
 import {
   findAllEntities,
   findEntityById,
@@ -14,7 +14,7 @@ import {
 const jsonRecord = z.record(z.string(), z.unknown());
 
 export const entityRouter = createRouter({
-  list: publicQuery
+  list: protectedQuery
     .input(
       z.object({
         kind: z.string().optional(),
@@ -23,23 +23,23 @@ export const entityRouter = createRouter({
         offset: z.number().min(0).optional(),
       }).optional()
     )
-    .query(async ({ input }) => {
-      return findAllEntities(input ?? {});
+    .query(async ({ input, ctx }) => {
+      return findAllEntities(ctx.tenantId, input ?? {});
     }),
 
-  byId: publicQuery
+  byId: protectedQuery
     .input(z.object({ id: z.number() }))
-    .query(async ({ input }) => {
-      return findEntityById(input.id);
+    .query(async ({ input, ctx }) => {
+      return findEntityById(input.id, ctx.tenantId);
     }),
 
-  withDetails: publicQuery
+  withDetails: protectedQuery
     .input(z.object({ id: z.number() }))
-    .query(async ({ input }) => {
-      return findEntityWithDetails(input.id);
+    .query(async ({ input, ctx }) => {
+      return findEntityWithDetails(input.id, ctx.tenantId);
     }),
 
-  create: publicQuery
+  create: protectedQuery
     .input(
       z.object({
         name: z.string().min(1, "Name is required"),
@@ -50,11 +50,11 @@ export const entityRouter = createRouter({
         metadata: jsonRecord.optional(),
       })
     )
-    .mutation(async ({ input }) => {
-      return createEntity(input);
+    .mutation(async ({ input, ctx }) => {
+      return createEntity(ctx.tenantId, input);
     }),
 
-  update: publicQuery
+  update: protectedQuery
     .input(
       z.object({
         id: z.number(),
@@ -66,24 +66,24 @@ export const entityRouter = createRouter({
         metadata: jsonRecord.optional(),
       })
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const { id, ...data } = input;
-      return updateEntity(id, data);
+      return updateEntity(id, ctx.tenantId, data);
     }),
 
-  delete: publicQuery
+  delete: protectedQuery
     .input(z.object({ id: z.number() }))
-    .mutation(async ({ input }) => {
-      return deleteEntity(input.id);
+    .mutation(async ({ input, ctx }) => {
+      return deleteEntity(input.id, ctx.tenantId);
     }),
 
-  stats: publicQuery.query(async () => {
-    return getEntityStats();
+  stats: protectedQuery.query(async ({ ctx }) => {
+    return getEntityStats({ tenantId: ctx.tenantId });
   }),
 
-  recent: publicQuery
+  recent: protectedQuery
     .input(z.object({ limit: z.number().min(1).max(50).default(10) }).optional())
-    .query(async ({ input }) => {
-      return getRecentEntities(input?.limit ?? 10);
+    .query(async ({ input, ctx }) => {
+      return getRecentEntities(ctx.tenantId, input?.limit ?? 10);
     }),
 });
