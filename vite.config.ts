@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [
     devServer({ entry: "api/boot.ts", exclude: [/^\/(?!api\/).*$/] }),
     inspectAttr(), react()],
-  server: { port: 5000, host: "0.0.0.0", allowedHosts: true },
+  server: { port: 3000 },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
