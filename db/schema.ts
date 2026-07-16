@@ -21,6 +21,7 @@ export const entities = mysqlTable(
   "entities",
   {
     id: int("id").autoincrement().primaryKey(),
+    tenantId: varchar("tenant_id", { length: 255 }).default("default-tenant").notNull(),
     // Identity
     name: varchar("name", { length: 255 }).notNull(),
     kind: varchar("kind", { length: 100 }).notNull().default("entity"),
@@ -34,6 +35,7 @@ export const entities = mysqlTable(
     updatedAt: timestamp("updated_at").defaultNow().onUpdateNow().notNull(),
   },
   (table) => ({
+    tenantIdx: index("tenant_idx").on(table.tenantId),
     kindIdx: index("kind_idx").on(table.kind),
     nameIdx: index("name_idx").on(table.name),
     createdAtIdx: index("created_at_idx").on(table.createdAt),
@@ -48,6 +50,7 @@ export const entityRelations = mysqlTable(
   "entity_relations",
   {
     id: int("id").autoincrement().primaryKey(),
+    tenantId: varchar("tenant_id", { length: 255 }).default("default-tenant").notNull(),
     sourceId: bigint("source_id", { mode: "number", unsigned: true }).notNull(),
     relation: varchar("relation", { length: 50 }).notNull(),
     targetId: bigint("target_id", { mode: "number", unsigned: true }).notNull(),
@@ -69,6 +72,7 @@ export const entityBehaviors = mysqlTable(
   "entity_behaviors",
   {
     id: int("id").autoincrement().primaryKey(),
+    tenantId: varchar("tenant_id", { length: 255 }).default("default-tenant").notNull(),
     entityId: bigint("entity_id", { mode: "number", unsigned: true }).notNull(),
     name: varchar("name", { length: 100 }).notNull(),
     behaviorType: varchar("behavior_type", { length: 50 }).notNull().default("action"),
@@ -91,6 +95,7 @@ export const entityRoles = mysqlTable(
   "entity_roles",
   {
     id: int("id").autoincrement().primaryKey(),
+    tenantId: varchar("tenant_id", { length: 255 }).default("default-tenant").notNull(),
     entityId: bigint("entity_id", { mode: "number", unsigned: true }).notNull(),
     role: mysqlEnum("role", [
       "UI",
@@ -126,6 +131,7 @@ export const executionLogs = mysqlTable(
   "execution_logs",
   {
     id: int("id").autoincrement().primaryKey(),
+    tenantId: varchar("tenant_id", { length: 255 }).default("default-tenant").notNull(),
     entityId: bigint("entity_id", { mode: "number", unsigned: true }).notNull(),
     behaviorId: bigint("behavior_id", { mode: "number", unsigned: true }),
     executionType: varchar("execution_type", { length: 50 }).notNull().default("manual"),
@@ -151,6 +157,7 @@ export const systemEvents = mysqlTable(
   "system_events",
   {
     id: int("id").autoincrement().primaryKey(),
+    tenantId: varchar("tenant_id", { length: 255 }).default("default-tenant").notNull(),
     eventType: varchar("event_type", { length: 50 }).notNull(),
     entityId: bigint("entity_id", { mode: "number", unsigned: true }),
     payload: json("payload").$type<Record<string, unknown>>(),
