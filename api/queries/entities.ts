@@ -10,9 +10,9 @@ import type { InsertEntity } from "@db/schema";
 
 // ─── CRUD Operations ───
 
-export async function findAllEntities(opts: { kind?: string; search?: string; limit?: number; offset?: number } = {}) {
+export async function findAllEntities(tenantId: string, opts: { kind?: string; search?: string; limit?: number; offset?: number } = {}) {
   const db = getDb();
-  const conditions = [];
+  const conditions = [eq(entities.tenantId, tenantId)];
 
   if (opts.kind) {
     conditions.push(eq(entities.kind, opts.kind));
@@ -42,23 +42,23 @@ export async function findAllEntities(opts: { kind?: string; search?: string; li
   };
 }
 
-export async function findEntityById(id: number) {
+export async function findEntityById(tenantId: string, id: number) {
   return getDb().query.entities.findFirst({
-    where: eq(entities.id, id),
+    where: and(eq(entities.id, id), eq(entities.tenantId, tenantId)),
   });
 }
 
-export async function findEntityWithDetails(id: number) {
+export async function findEntityWithDetails(tenantId: string, id: number) {
   const db = getDb();
   const entity = await db.query.entities.findFirst({
-    where: eq(entities.id, id),
+    where: and(eq(entities.id, id), eq(entities.tenantId, tenantId)),
   });
 
   if (!entity) return null;
 
   const [behaviors, roles, outgoingRels, incomingRels] = await Promise.all([
-    db.select().from(entityBehaviors).where(eq(entityBehaviors.entityId, id)),
-    db.select().from(entityRoles).where(eq(entityRoles.entityId, id)),
+    db.select().from(entityBehaviors).where(and(eq(entityBehaviors.entityId, id), eq(entityBehaviors.tenantId, tenantId))),
+    db.select().from(entityRoles).where(and(eq(entityRoles.entityId, id), eq(entityRoles.tenantId, tenantId))),
     db
       .select({
         id: entityRelations.id,
@@ -94,53 +94,55 @@ export async function findEntityWithDetails(id: number) {
   };
 }
 
-export async function createEntity(data: InsertEntity) {
+export async function createEntity(tenantId: string, data: Omit<InsertEntity, "tenantId">) {
   const db = getDb();
   const [{ id }] = await db
     .insert(entities)
     .values({
       ...data,
+      tenantId,
       properties: data.properties ?? {},
       state: data.state ?? {},
       metadata: data.metadata ?? {},
     })
     .$returningId();
 
-  return findEntityById(id);
+  return findEntityById(tenantId, id);
 }
 
-export async function updateEntity(id: number, data: Partial<InsertEntity>) {
+export async function updateEntity(tenantId: string, id: number, data: Partial<Omit<InsertEntity, "tenantId">>) {
   await getDb()
     .update(entities)
     .set({
       ...data,
     })
-    .where(eq(entities.id, id));
+    .where(and(eq(entities.id, id), eq(entities.tenantId, tenantId)));
 
-  return findEntityById(id);
+  return findEntityById(tenantId, id);
 }
 
-export async function deleteEntity(id: number) {
+export async function deleteEntity(tenantId: string, id: number) {
   const db = getDb();
-  await db.delete(entityBehaviors).where(eq(entityBehaviors.entityId, id));
-  await db.delete(entityRoles).where(eq(entityRoles.entityId, id));
-  await db.delete(entityRelations).where(eq(entityRelations.sourceId, id));
-  await db.delete(entityRelations).where(eq(entityRelations.targetId, id));
-  await db.delete(entities).where(eq(entities.id, id));
+  await db.delete(entityBehaviors).where(and(eq(entityBehaviors.entityId, id), eq(entityBehaviors.tenantId, tenantId)));
+  await db.delete(entityRoles).where(and(eq(entityRoles.entityId, id), eq(entityRoles.tenantId, tenantId)));
+  await db.delete(entityRelations).where(and(eq(entityRelations.sourceId, id), eq(entityRelations.tenantId, tenantId)));
+  await db.delete(entityRelations).where(and(eq(entityRelations.targetId, id), eq(entityRelations.tenantId, tenantId)));
+  await db.delete(entities).where(and(eq(entities.id, id), eq(entities.tenantId, tenantId)));
   return { success: true };
 }
 
 // ─── Statistics ───
 
-export async function getEntityStats() {
+export async function getEntityStats(tenantId: string) {
   const db = getDb();
-  const totalResult = await db.select({ value: count() }).from(entities);
+  const totalResult = await db.select({ value: count() }).from(entities).where(eq(entities.tenantId, tenantId));
   const kindResult = await db
     .select({
       kind: entities.kind,
       count: count(),
     })
     .from(entities)
+    .where(eq(entities.tenantId, tenantId))
     .groupBy(entities.kind);
 
   return {
@@ -149,10 +151,11 @@ export async function getEntityStats() {
   };
 }
 
-export async function getRecentEntities(limit = 10) {
+export async function getRecentEntities(tenantId: string, limit = 10) {
   return getDb()
     .select()
     .from(entities)
+    .where(eq(entities.tenantId, tenantId))
     .orderBy(desc(entities.createdAt))
     .limit(limit);
 }

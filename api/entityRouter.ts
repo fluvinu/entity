@@ -23,20 +23,20 @@ export const entityRouter = createRouter({
         offset: z.number().min(0).optional(),
       }).optional()
     )
-    .query(async ({ input }) => {
-      return findAllEntities(input ?? {});
+    .query(async ({ input, ctx }) => {
+      return findAllEntities(ctx.tenantId!, input ?? {});
     }),
 
   byId: publicQuery
     .input(z.object({ id: z.number() }))
-    .query(async ({ input }) => {
-      return findEntityById(input.id);
+    .query(async ({ input, ctx }) => {
+      return findEntityById(ctx.tenantId!, input.id);
     }),
 
   withDetails: publicQuery
     .input(z.object({ id: z.number() }))
-    .query(async ({ input }) => {
-      return findEntityWithDetails(input.id);
+    .query(async ({ input, ctx }) => {
+      return findEntityWithDetails(ctx.tenantId!, input.id);
     }),
 
   create: publicQuery
@@ -50,8 +50,8 @@ export const entityRouter = createRouter({
         metadata: jsonRecord.optional(),
       })
     )
-    .mutation(async ({ input }) => {
-      return createEntity(input);
+    .mutation(async ({ input, ctx }) => {
+      return createEntity(ctx.tenantId!, input);
     }),
 
   update: publicQuery
@@ -66,24 +66,24 @@ export const entityRouter = createRouter({
         metadata: jsonRecord.optional(),
       })
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const { id, ...data } = input;
-      return updateEntity(id, data);
+      return updateEntity(ctx.tenantId!, id, data);
     }),
 
   delete: publicQuery
     .input(z.object({ id: z.number() }))
-    .mutation(async ({ input }) => {
-      return deleteEntity(input.id);
+    .mutation(async ({ input, ctx }) => {
+      return deleteEntity(ctx.tenantId!, input.id);
     }),
 
-  stats: publicQuery.query(async () => {
-    return getEntityStats();
+  stats: publicQuery.query(async ({ ctx }) => {
+    return getEntityStats(ctx.tenantId!);
   }),
 
   recent: publicQuery
     .input(z.object({ limit: z.number().min(1).max(50).default(10) }).optional())
-    .query(async ({ input }) => {
-      return getRecentEntities(input?.limit ?? 10);
+    .query(async ({ input, ctx }) => {
+      return getRecentEntities(ctx.tenantId!, input?.limit ?? 10);
     }),
 });

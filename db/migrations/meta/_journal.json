@@ -8,6 +8,20 @@
       "when": 1782662129734,
       "tag": "0000_perfect_tarantula",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1784207915483,
+      "tag": "0001_eager_dark_phoenix",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1784208632633,
+      "tag": "0002_same_rawhide_kid",
+      "breakpoints": true
     }
   ]
 }
