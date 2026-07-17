@@ -67,11 +67,7 @@ function AppRoutes() {
       {/* Everything else → dynamic page renderer */}
       <Route
         path="*"
-        element={
-          <RequireAuth>
-            <PageRenderer />
-          </RequireAuth>
-        }
+        element={<PageRenderer />}
       />
     </Routes>
   );
