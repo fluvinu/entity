@@ -3,11 +3,13 @@ import { trpc } from "@/providers/trpc";
 import { useLocation, Link, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Plus, Settings, Trash2 } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 
 export default function PageRenderer() {
   const location = useLocation();
   const navigate = useNavigate();
   const utils = trpc.useUtils();
+  const { isAuthenticated } = useAuth();
 
   // Clean up the path to use as the page name (defaulting to "home" or "index" if root)
   const pageName = location.pathname === "/" ? "index" : location.pathname.substring(1);
@@ -177,16 +179,33 @@ export default function PageRenderer() {
           Page: <span className="text-primary">{pageName}</span>
         </div>
         <div className="flex items-center gap-3">
-          <Button variant={editMode ? "default" : "outline"} size="sm" onClick={() => setEditMode(!editMode)}>
+          <Button
+            variant={editMode ? "default" : "outline"}
+            size="sm"
+            onClick={() => {
+              if (!isAuthenticated) {
+                navigate("/login", { state: { from: location }, replace: true });
+                return;
+              }
+              setEditMode(!editMode);
+            }}
+          >
             <Settings className="h-4 w-4 mr-2" />
             {editMode ? "Exit Edit Mode" : "Edit Mode"}
           </Button>
-          <Link to="/entities/new">
-            <Button size="sm">
-              <Plus className="h-4 w-4 mr-2" />
-              Add Entity
-            </Button>
-          </Link>
+          <Button
+            size="sm"
+            onClick={() => {
+              if (!isAuthenticated) {
+                navigate("/login", { state: { from: location }, replace: true });
+                return;
+              }
+              navigate("/entities/new");
+            }}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Add Entity
+          </Button>
         </div>
       </header>
 
